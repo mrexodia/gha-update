@@ -205,19 +205,43 @@ def write_workflows(
     config: Config, paths: Iterable[Path], versions: Mapping[str, tuple[str, str]]
 ) -> None:
     for path in paths:
+        with path.open(encoding="utf-8", newline="") as f:
+            text = f.read()
         out: list[str] = []
 
-        for line in path.read_text("utf-8").splitlines():
-            if (name := find_name_in_line(line)) is not None and name in versions:
-                left, _, right = line.partition("@")
+        for line in text.splitlines(keepends=True):
+            content, newline = split_line_ending(line)
+
+            if (name := find_name_in_line(content)) is not None and name in versions:
+                left, _, _ = content.partition("@")
                 tag, commit = versions[name]
 
                 if name in config["tag-only"]:
-                    line = f"{left}@{tag}"
+                    content = f"{left}@{tag}"
                 else:
-                    line = f"{left}@{commit} # {tag}"
+                    content = f"{left}@{commit} # {tag}"
 
-            out.append(line)
+            out.append(f"{content}{newline}")
 
-        out.append("")
-        path.write_text("\n".join(out), "utf-8")
+        if text and not text.endswith(("\r", "\n")):
+            out.append(detect_newline(text))
+
+        with path.open("w", encoding="utf-8", newline="") as f:
+            f.write("".join(out))
+
+
+def split_line_ending(line: str) -> tuple[str, str]:
+    if line.endswith("\r\n"):
+        return line[:-2], "\r\n"
+
+    if line.endswith(("\n", "\r")):
+        return line[:-1], line[-1]
+
+    return line, ""
+
+
+def detect_newline(text: str) -> str:
+    if (match := re.search(r"\r\n|\n|\r", text)) is not None:
+        return match.group()
+
+    return "\n"

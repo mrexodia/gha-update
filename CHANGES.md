@@ -2,6 +2,8 @@
 
 Unreleased
 
+- Preserve existing line endings when updating workflow files. {issue}`35`
+
 ## Version 0.2.0
 
 Released 2025-07-13
